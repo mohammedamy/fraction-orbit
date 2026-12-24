@@ -6,6 +6,10 @@ const missions = [
   {name:'Star Run',sub:'Mixed challenges',lesson:'Check the piece sizes. Some sums are more than one whole!',shape:'mix',qs:[[1,8,3,8],[1,3,1,4],[3,5,4,5],[3,4,2,3],[5,6,3,4]]}
 ];
 const el = id => document.getElementById(id);
+function setChildren(parent, children) {
+  while(parent.firstChild)parent.removeChild(parent.firstChild);
+  if(children)children.forEach(child=>parent.appendChild(child));
+}
 const gcd = (a,b) => b ? gcd(b,a%b) : Math.abs(a);
 const fraction = (n,d) => `<span class="fraction" aria-label="${n} over ${d}"><i aria-hidden="true">${n}</i><i aria-hidden="true">${d}</i></span>`;
 const words = [null,'whole','half','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth'];
@@ -67,8 +71,8 @@ function render(focus=false) {
   el('next').hidden=true; el('hint').hidden=false; el('hint').querySelector('span').textContent='Show a hint';
   el('split').hidden=q.b===q.d; el('split').disabled=false; el('split').textContent='Split into equal pieces';
   el('note').textContent=q.b===q.d?'Both models show a whole cut into the same number of pieces.':'';
-  el('sparks').replaceChildren(); feedback(''); map(); track(); models(q);
-  el('choices').replaceChildren(...answers(q).map(([n,d])=>{
+  setChildren(el('sparks')); feedback(''); map(); track(); models(q);
+  setChildren(el('choices'),answers(q).map(([n,d])=>{
     const button=document.createElement('button');button.type='button';button.className='choice';
     button.innerHTML=fraction(n,d);button.setAttribute('aria-label',`${n} over ${d}`);
     button.addEventListener('click',()=>pick(button,n,d));return button;
@@ -88,10 +92,10 @@ function clue() {
 }
 function sparks(origin) {
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const box=el('game').getBoundingClientRect(), r=origin?.getBoundingClientRect();
+  const box=el('game').getBoundingClientRect(), r=origin ? origin.getBoundingClientRect() : null;
   const x=r?`${r.left+r.width/2-box.left}px`:'50%', y=r?`${r.top+r.height/2-box.top}px`:'49%';
   const colors=['#7352d0','#d84970','#188167','#a35a12','#34347d'];
-  el('sparks').replaceChildren(...Array.from({length:27},(_,i)=>{
+  setChildren(el('sparks'),Array.from({length:27},(_,i)=>{
     const s=document.createElement('span');s.className='spark';s.textContent=i%3===0?'◆':'★';
     const angle=i*2.399963, distance=44+(i*21)%218;
     s.style.cssText=`--x:${x};--y:${y};--c:${colors[i%5]};--s:${10+i%14}px;--dx:${Math.cos(angle)*distance}px;--dy:${Math.sin(angle)*distance-40}px;--spin:${i*43-320}deg;--delay:${i%5*27}ms`;
@@ -110,7 +114,7 @@ function pick(button,n,d) {
   solved=true;earned++;el('stars').textContent=earned;
   if(!split && q.b!==q.d)splitModels();
   button.classList.add('correct');button.setAttribute('aria-label',`${n} over ${d}, correct`);button.setAttribute('aria-disabled','true');
-  el('choices').querySelectorAll('button').forEach(b=>{if(b!==button)b.disabled=true;});
+  Array.prototype.forEach.call(el('choices').querySelectorAll('button'),b=>{if(b!==button)b.disabled=true;});
   el('hint').hidden=true;
   const g=gcd(q.sum,q.den), extra=q.sum%q.den;
   const relation=q.sum===q.den ? ' That makes one whole.' : q.sum>q.den ? ` That makes one whole plus ${extra}/${q.den}.` : g>1 ? ` That is also ${q.sum/g}/${q.den/g}.` : '';
@@ -129,9 +133,14 @@ function finish() {
   el('again').textContent=final?'Play again':'Start next mission';el('endTitle').focus({preventScroll:true});sparks();
 }
 el('split').addEventListener('click',()=>{
-  splitModels(); el('choices').querySelector('button:not([aria-disabled=true])')?.focus({preventScroll:true});
+  splitModels();
+  const choice=el('choices').querySelector('button:not([aria-disabled=true])');
+  if(choice)choice.focus({preventScroll:true});
 });
 el('hint').addEventListener('click',clue);
 el('next').addEventListener('click',()=>{if(!solved)return;if(index===4)finish();else{index++;render(true);}});
 el('again').addEventListener('click',()=>{if(!done)return;if(mission===2){mission=0;earned=0;el('stars').textContent='0';}else mission++;index=0;render(true);});
 render();
+// Until initialization succeeds, the HTML keeps its fallback visible.
+el('startupHelp').hidden=true;
+el('playArea').hidden=false;
